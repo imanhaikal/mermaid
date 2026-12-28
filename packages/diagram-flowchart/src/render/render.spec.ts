@@ -261,3 +261,16 @@ describe('the theme’s own paint of solid symbols and embed frames (D909)', () 
     expect(outline(own.svg, 'B').fill).toBe('#abcdef');
   });
 });
+
+describe('edge label opacity', () => {
+  it('fades the box of an edge label with its edge and its text (#5174)', async () => {
+    const { svg } = await renderIn(
+      'classic',
+      'flowchart TD\n  A -- calls --> B\n  B -- plain --> C\n  linkStyle 0 opacity:0'
+    );
+    const boxes = [...svg.matchAll(/<g class="edgeLabel"[^>]*>(<rect[^>]*>)/g)].map((m) => m[1]!);
+    expect(boxes).toHaveLength(2);
+    expect(boxes[0]).toContain(' opacity="0"');
+    expect(boxes[1]).not.toContain('opacity');
+  });
+});

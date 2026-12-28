@@ -142,6 +142,18 @@ describe('arrowheads fade with a styled line', () => {
   });
 });
 
+describe('edge label opacity', () => {
+  it('fades the box of an edge label with its edge (#5174)', async () => {
+    const { svg } = await renderAgentflowForTest(
+      'agentflow TD\n  a -- calls --> b\n  b -- plain --> c\n  linkStyle 0 opacity:0'
+    );
+    const boxes = [...svg.matchAll(/<g class="edgeLabel"[^>]*>(<rect[^>]*>)/g)].map((m) => m[1]!);
+    expect(boxes).toHaveLength(2);
+    expect(boxes[0]).toContain(' opacity="0"');
+    expect(boxes[1]).not.toContain('opacity');
+  });
+});
+
 describe('edge animation (#1196, D606)', () => {
   const animate = (seconds: number) =>
     `<animate attributeName="stroke-dashoffset" from="900" to="0" dur="${seconds}" repeatCount="indefinite"/>`;

@@ -267,6 +267,7 @@ function drawEdgeLabel(
   edgeLabel(w, e.label, at, e.edge.id, {
     fill: paint.fill,
     stroke: e.style.shape.stroke ?? node.line,
+    opacity: e.style.shape.opacity,
     text: { fill: paint.text, ...e.style.text },
     patch: (ctx.units ?? pxProfile).builder.labelPatch,
   });

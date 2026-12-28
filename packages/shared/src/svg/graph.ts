@@ -14,6 +14,8 @@ export interface EdgeLabelPaint {
   readonly fill: Attrs['fill'];
   /** The edge's resolved stroke: the border's colour, never its width or dashes (D627). */
   readonly stroke: Attrs['stroke'];
+  /** The edge's own opacity, which the box takes too; the text's is in `text`. */
+  readonly opacity?: Attrs['opacity'];
   /** The text's attributes. */
   readonly text: Attrs;
   /** The profile's `labelPatch`: the room around the text, as the layout reserved it (D629). */
@@ -39,7 +41,7 @@ export function edgeLabel(
   paint: EdgeLabelPaint
 ): void {
   if (blank(label)) return;
-  const { fill, stroke, text, patch } = paint;
+  const { fill, stroke, opacity, text, patch } = paint;
   const width = label.width + patch.x;
   const height = label.height + patch.y;
   w.open('g', { class: 'edgeLabel', 'data-id': id });
@@ -52,6 +54,7 @@ export function edgeLabel(
     fill,
     stroke,
     'stroke-width': 1,
+    opacity,
   });
   w.label(label, at.x, at.y, text);
   w.close();

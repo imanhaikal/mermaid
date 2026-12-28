@@ -681,6 +681,7 @@ function drawEdgeLabel({ w, layout, ctx, paint }: Scene, e: EdgeView): void {
   edgeLabel(w, e.label, at, e.edge.id, {
     fill,
     stroke: e.style.shape.stroke ?? paint.node.line,
+    opacity: e.style.shape.opacity,
     text: own,
     patch: (ctx.units ?? pxProfile).builder.labelPatch,
   });
