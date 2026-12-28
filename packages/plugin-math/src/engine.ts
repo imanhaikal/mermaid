@@ -630,15 +630,33 @@ interface Walk {
   readonly out: SvgFragment[];
 }
 
-function walkNode(walk: Walk, node: LiteElement, parent: State): void {
-  const { adaptor } = walk;
-  const tag = adaptor.kind(node);
+/**
+ * The paint of a table's rules and frame (`data-line`, `data-frame`). MathJax sets it in the
+ * stylesheet of its `mtable` wrapper (`stroke-width: 70px; fill: none`), not as attributes.
+ */
+const TABLE_RULE = { 'stroke-width': '70', fill: 'none' };
+/** The dashes and gaps of a dashed rule (`{c:c}`), from the same stylesheet. */
+const TABLE_DASH = '140';
+
+/** The attributes the drawing reads, with a table rule's paint; an unknown one is refused. */
+function readAttributes(adaptor: LiteAdaptor, node: LiteElement, tag: string): Attributes {
   const attrs: Record<string, string> = {};
+  let rule = false;
   for (const { name, value } of adaptor.allAttributes(node)) {
+    if (name === 'data-line' || name === 'data-frame') rule = true;
     if (name.startsWith('data-')) continue;
     if (!KNOWN_ATTRS.has(name)) throw new MathError(`Refused attribute ${name} on <${tag}>`);
     attrs[name] = String(value);
   }
+  if (!rule) return attrs;
+  const dashed = attrs.class === 'mjx-dashed' && { 'stroke-dasharray': TABLE_DASH };
+  return { ...attrs, ...TABLE_RULE, ...dashed };
+}
+
+function walkNode(walk: Walk, node: LiteElement, parent: State): void {
+  const { adaptor } = walk;
+  const tag = adaptor.kind(node);
+  const attrs = readAttributes(adaptor, node, tag);
   checkStyle(tag, attrs.style);
   let state: State = {
     m: applyTransform(parent.m, attrs.transform),
@@ -689,12 +707,17 @@ interface Leaf extends State {
   /** Stroke width in px, 0 when not stroked. */
   readonly width: number;
   readonly cap: Cap;
+  /** The length of its dashes and of the gaps between them in px, 0 for a solid stroke. */
+  readonly dash: number;
   /** The uniform scale of `m`, when it has one. */
   readonly k: number | undefined;
   emit(paint: Ink, draw: (b: PathBuilder) => void): void;
 }
 
 const CAPS: ReadonlySet<string> = new Set(['butt', 'round', 'square']);
+
+/** The length of a stroke's dashes in px at the scale `k`, 0 for a solid stroke. */
+const dashLength = (attrs: Attributes, k = 0): number => Number(attrs['stroke-dasharray'] ?? 0) * k;
 
 function drawLeaf(walk: Walk, node: LiteElement, tag: string, attrs: Attributes, state: State) {
   if (state.clip && tag !== 'path') throw new MathError(`Refused a clipped <${tag}>`);
@@ -714,6 +737,7 @@ function drawLeaf(walk: Walk, node: LiteElement, tag: string, attrs: Attributes,
     hollow,
     width: stroked ? width * (k ?? 0) : 0,
     cap: cap as Cap,
+    dash: dashLength(attrs, k),
     k,
     emit(paint, draw) {
       if (paint === 'none') return;
@@ -776,6 +800,10 @@ function rectLeaf(leaf: Leaf): void {
   if (!leaf.hollow) return leaf.emit(leaf.fill, (b) => polygon(b, corners));
   if (leaf.width === 0) return;
   const ring = [...corners, corners[0] as Point];
+  if (leaf.dash > 0) {
+    const lines = dashes(ring, leaf.dash);
+    return leaf.emit(leaf.stroke, (b) => strokeOutline(b, lines, leaf.width, 'butt'));
+  }
   leaf.emit(leaf.stroke, (b) => strokeOutline(b, [ring], leaf.width, 'square'));
 }
 
@@ -798,12 +826,26 @@ function polygonLeaf(leaf: Leaf): void {
   leaf.emit(leaf.stroke, (b) => strokeOutline(b, [ring], leaf.width, leaf.cap));
 }
 
+/** Each segment of `line` cut into dashes of `length` with gaps as long, from its start. */
+function dashes(line: readonly Point[], length: number): Point[][] {
+  const out: Point[][] = [];
+  for (let i = 1; i < line.length; i++) {
+    const [x0, y0] = line[i - 1] as Point;
+    const [x1, y1] = line[i] as Point;
+    const total = Math.hypot(x1 - x0, y1 - y0);
+    const at = (t: number): Point => [x0 + ((x1 - x0) * t) / total, y0 + ((y1 - y0) * t) / total];
+    for (let t = 0; t < total; t += 2 * length) out.push([at(t), at(Math.min(t + length, total))]);
+  }
+  return out;
+}
+
 function lineLeaf(leaf: Leaf): void {
   if (leaf.width === 0) return;
   const { attrs, m } = leaf;
   const p0 = apply(m, number(attrs, 'x1'), number(attrs, 'y1'));
   const p1 = apply(m, number(attrs, 'x2'), number(attrs, 'y2'));
-  leaf.emit(leaf.stroke, (b) => strokeOutline(b, [[p0, p1]], leaf.width, leaf.cap));
+  const lines = leaf.dash > 0 ? dashes([p0, p1], leaf.dash) : [[p0, p1]];
+  leaf.emit(leaf.stroke, (b) => strokeOutline(b, lines, leaf.width, leaf.cap));
 }
 
 function ellipseLeaf(leaf: Leaf): void {

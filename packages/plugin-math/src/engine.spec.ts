@@ -539,6 +539,25 @@ describe('typeset', () => {
     expect(parseTransform('skewX(15)')).toBeUndefined();
   });
 
+  it('draws the rules inside an array, and a full frame hollow (#5424)', () => {
+    const cells = 'a & b \\\\ c & d';
+    const ruled = 'a & b \\\\ \\hline c & d';
+    const drawn = (tex: string) => leaves(typeset(tex, { ex: EX }).node);
+    const plain = drawn(`\\begin{array}{cc} ${cells} \\end{array}`).length;
+    expect(drawn(`\\begin{array}{c|c} ${cells} \\end{array}`)).toHaveLength(plain + 1);
+    expect(drawn(`\\begin{array}{c|c} ${ruled} \\end{array}`)).toHaveLength(plain + 2);
+
+    const boxed = drawn(`\\begin{array}{|c|c|} \\hline ${ruled} \\\\ \\hline \\end{array}`);
+    expect(boxed).toHaveLength(plain + 3);
+    // A hollow frame has a contour for each side; a filled block is a single one, a glyph up to three.
+    const contours = (leaf: SvgFragment) => String(leaf.attrs?.d).match(/M/g)!.length;
+    expect(Math.max(...boxed.map(contours))).toBeGreaterThan(3);
+
+    const dashed = drawn(`\\begin{array}{c:c} ${cells} \\end{array}`);
+    expect(dashed).toHaveLength(plain + 1);
+    expect(Math.max(...dashed.map(contours))).toBeGreaterThan(3);
+  });
+
   it('refuses a colour outside the allow-list', () => {
     expect(() => typeset('\\color{url(#x)}{x}', { ex: EX })).toThrow(MathError);
   });

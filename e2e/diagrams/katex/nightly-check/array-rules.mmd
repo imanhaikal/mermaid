@@ -1,0 +1,7 @@
+---
+description: Column rules, row rules, a full frame and a dashed rule in an array (#5424)
+---
+flowchart LR
+  A["$$\begin{array}{c|c} a & b \\ \hline c & d \end{array}$$"]
+  A --> B["$$\begin{array}{|c|c|} \hline a & b \\ \hline c & d \\ \hline \end{array}$$"]
+  B --> C["$$\begin{array}{c:c} a & b \\ c & d \end{array}$$"]
